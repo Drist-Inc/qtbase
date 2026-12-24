@@ -767,11 +767,24 @@ void QPlatformWindow::requestUpdate()
                                                                    &customUpdateIntervalValid);
     int updateInterval = customUpdateInterval;
     if (!customUpdateIntervalValid) {
-        updateInterval = 5;
+        qreal refreshRate = 60.0;
         if (QPlatformScreen *currentScreen = screen()) {
-            const qreal refreshRate = currentScreen->refreshRate();
+            const qreal screenRate = currentScreen->refreshRate();
+            if (screenRate >= 10.0 && screenRate <= 1000.0)
+                refreshRate = screenRate;
+        }
+        if (window()->requestedFormat().swapInterval() == 0) {
+            updateInterval = 5;
             if (refreshRate > 60.0)
                 updateInterval /= refreshRate / 60.0;
+        } else if (d->lastUpdateDelivery.isValid()) {
+            const qint64 frameIntervalNs = qRound64(1e9 / refreshRate);
+            const qint64 remainingNs = frameIntervalNs - d->lastUpdateDelivery.nsecsElapsed();
+            // Truncate to whole milliseconds so vsync-backed loops wake slightly before
+            // vblank while non-vsync software/llvmpipe loops stay paced to refreshRate.
+            updateInterval = remainingNs > 0 ? qMax(1, int(remainingNs / 1000000)) : 1;
+        } else {
+            updateInterval = 1;
         }
     }
 
@@ -814,6 +827,9 @@ bool QPlatformWindow::allowsIndependentThreadedRendering() const
 void QPlatformWindow::deliverUpdateRequest()
 {
     Q_ASSERT(hasPendingUpdateRequest());
+
+    Q_D(QPlatformWindow);
+    d->lastUpdateDelivery.start();
 
     QWindow *w = window();
     QWindowPrivate *wp = qt_window_private(w);

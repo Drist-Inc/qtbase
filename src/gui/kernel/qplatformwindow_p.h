@@ -17,6 +17,7 @@
 
 #include <QtGui/private/qtguiglobal_p.h>
 #include <QtCore/qbasictimer.h>
+#include <QtCore/qelapsedtimer.h>
 #include <QtCore/qrect.h>
 #include <QtCore/qnativeinterface.h>
 #include <QtGui/qwindow.h>
@@ -45,6 +46,7 @@ class QPlatformWindowPrivate
 public:
     QRect rect;
     QBasicTimer updateTimer;
+    QElapsedTimer lastUpdateDelivery;
 };
 
 // ----------------- QNativeInterface -----------------
